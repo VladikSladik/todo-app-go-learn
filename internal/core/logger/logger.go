@@ -1,6 +1,7 @@
 package core_logger
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,6 +16,16 @@ type Logger struct {
 	file *os.File
 }
 
+func FromContext(ctx context.Context) *Logger {
+	log, ok := ctx.Value("log").(*Logger)
+
+	if !ok {
+		panic("no log in context")
+	}
+
+	return log
+}
+
 func NewLogger(config LoggerConfig) (*Logger, error) {
 	zapLvl := zap.NewAtomicLevel()
 
@@ -25,7 +36,7 @@ func NewLogger(config LoggerConfig) (*Logger, error) {
 	}
 
 	if err = os.MkdirAll(config.Folder, 0755); err != nil {
-		return nil, fmt.Errorf("create folder error: $w", err)
+		return nil, fmt.Errorf("create folder error: %w", err)
 	}
 
 	timeStamp := time.Now().UTC().Format("2006-01-02T15-01-05.0000")
@@ -58,6 +69,13 @@ func NewLogger(config LoggerConfig) (*Logger, error) {
 		file:   logFile,
 	}, nil
 
+}
+
+func (l *Logger) With(fields ...zap.Field) *Logger {
+	return &Logger{
+		Logger: l.Logger.With(fields...),
+		file:   l.file,
+	}
 }
 
 func (l *Logger) Close() {
